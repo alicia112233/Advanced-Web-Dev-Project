@@ -1,5 +1,9 @@
 ## Advanced Web Dev Project
 
+[![CI/CD](https://github.com/alicia112233/Advanced-Web-Dev-Project/actions/workflows/ci-cd.yml/badge.svg)](https://github.com/alicia112233/Advanced-Web-Dev-Project/actions/workflows/ci-cd.yml)
+
+Live site: https://shopbagz-jvfap.azurewebsites.net
+
 This is my advanced web application development project! It's about an online bag store that sells only cool and trendy bags!
 
 Main Landing Page:

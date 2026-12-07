@@ -1,0 +1,107 @@
+name: CI/CD
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  AZURE_WEBAPP_NAME: shopbagz-jvfap
+  AZURE_RESOURCE_GROUP: shopbagz-rg
+  SITE_URL: https://shopbagz-jvfap.azurewebsites.net
+
+jobs:
+  build:
+    name: Compile site
+    # .NET Framework Web Forms only builds on Windows.
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # This is a Web Site project (no .csproj): pages and App_Code are compiled
+      # by ASP.NET at runtime. Precompiling here catches any compile error in any
+      # page before it reaches the live site.
+      - name: Precompile every page
+        shell: pwsh
+        run: |
+          & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\aspnet_compiler.exe" `
+            -v /Shopbagz -p "$env:GITHUB_WORKSPACE" -errorstack "$env:RUNNER_TEMP\precompiled"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      # The site is deployed as source, the same way it was deployed by hand.
+      - name: Collect files to deploy
+        if: github.event_name != 'pull_request'
+        shell: pwsh
+        run: |
+          robocopy . "$env:RUNNER_TEMP\site" /E /NFL /NDL /NJH /NJS `
+            /XD .git .github Database `
+            /XF .gitignore README.md SQLQuery1.sql *.sln website.publishproj Web.Debug.config *.exclude
+          # robocopy exit codes below 8 mean success.
+          if ($LASTEXITCODE -ge 8) { exit $LASTEXITCODE }
+          exit 0
+
+      - uses: actions/upload-artifact@v4
+        if: github.event_name != 'pull_request'
+        with:
+          name: site
+          path: ${{ runner.temp }}/site
+          if-no-files-found: error
+          retention-days: 7
+
+  deploy:
+    name: Deploy to Azure
+    needs: build
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment:
+      name: production
+      url: ${{ env.SITE_URL }}
+    concurrency:
+      group: production
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write # sign in to Azure with OIDC; no stored password
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: site
+          path: site
+
+      - name: Zip package
+        run: cd site && zip -qr ../site.zip .
+
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      # --clean false is required: a clean deploy wipes wwwroot/Images,
+      # where photos uploaded by staff are saved.
+      - name: Zip deploy
+        run: |
+          az webapp deploy \
+            --resource-group "$AZURE_RESOURCE_GROUP" \
+            --name "$AZURE_WEBAPP_NAME" \
+            --src-path site.zip \
+            --type zip \
+            --clean false \
+            --restart true
+
+      # The free plan and the serverless database both start cold, so allow a few minutes.
+      - name: Smoke test
+        run: |
+          for i in 1 2 3 4 5 6; do
+            code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 120 "$SITE_URL/indexBags.aspx") || code=000
+            echo "Attempt $i: HTTP $code"
+            if [ "$code" = "200" ]; then exit 0; fi
+            sleep 20
+          done
+          echo "::error::$SITE_URL/indexBags.aspx did not return HTTP 200"
+          exit 1
