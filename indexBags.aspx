@@ -31,7 +31,7 @@
                 <div class="numbertext">2 / 3</div>
                 <asp:Repeater ID="Repeater2" runat="server">
                     <ItemTemplate>
-                     <a href="http://localhost:10068/BestSellerBags.aspx"> <asp:ImageButton ID="img2" CssClass="image" style="width: 100%;" ImageUrl='<%#Eval("Image") %>' runat="server" /> </a>   
+                     <a href="BestSellerBags.aspx"> <asp:ImageButton ID="img2" CssClass="image" style="width: 100%;" ImageUrl='<%#Eval("Image") %>' runat="server" /> </a>   
                     </ItemTemplate>
                 </asp:Repeater>
 <%--                <img src="Images/30.jpg" style="width: 100%">--%>
@@ -112,6 +112,8 @@
         <script>
             var slideIndex = 1;
             showSlides(slideIndex);
+            // Move to the next slide every 2 seconds
+            setInterval(function () { showSlides(slideIndex += 1); }, 2000);
 
             function plusSlides(n) {
                 showSlides(slideIndex += n);
@@ -134,8 +136,10 @@
                     dots[i].className = dots[i].className.replace(" active", "");
                 }
                 slides[slideIndex - 1].style.display = "block";
-                dots[slideIndex - 1].className += " active";
-                setTimeout(showSlides, 2000); // Change image every 2 seconds
+                // The page has no dot indicators, so only mark one if it exists
+                if (dots[slideIndex - 1]) {
+                    dots[slideIndex - 1].className += " active";
+                }
             }
         </script>
 </asp:Content>

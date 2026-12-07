@@ -21,7 +21,7 @@ public partial class ResetPwd : System.Web.UI.Page
         SqlConnection conn = new SqlConnection(ConfigurationManager.ConnectionStrings["AliciaCS"].ConnectionString);
         if (Session["cust_reset_pwd"] == null)
         {
-            Response.Write("<script type='text/javascript' language='javascript'> alert('Oops! Reset Link is invalid! Please request for another link.');document.location.href='http://localhost:10068/Error.aspx';</script>");
+            Response.Write("<script type='text/javascript' language='javascript'> alert('Oops! Reset Link is invalid! Please request for another link.');document.location.href='Error.aspx';</script>");
         }
         else
         {
@@ -35,7 +35,7 @@ public partial class ResetPwd : System.Web.UI.Page
                 adp.Fill(dt);
                 if (dt.Rows.Count == 0)
                 {
-                    Response.Write("<script type='text/javascript' language='javascript'> alert('Oops! Reset Link is invalid! Please request for another link.');document.location.href='http://localhost:10068/Error.aspx';</script>");
+                    Response.Write("<script type='text/javascript' language='javascript'> alert('Oops! Reset Link is invalid! Please request for another link.');document.location.href='Error.aspx';</script>");
                 }
                 else
                 {
@@ -65,9 +65,9 @@ public partial class ResetPwd : System.Web.UI.Page
         }
 
         conn.Close();
-        Response.Write("<script type='text/javascript' language='javascript'> alert('You have successfully resetted your password! Proceed to log in now!');document.location.href='http://localhost:10068/indexBags.aspx';</script>");
+        Response.Write("<script type='text/javascript' language='javascript'> alert('You have successfully resetted your password! Proceed to log in now!');document.location.href='indexBags.aspx';</script>");
         tb_pwd.Text = "";
         tb_cfmpwd.Text = "";
     }
 
-}
+}

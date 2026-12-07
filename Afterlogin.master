@@ -6,6 +6,18 @@
 <html>
 <head runat="server">
     <title></title>
+    <script>
+        // Chrome no longer allows "unload" listeners, so the old Microsoft Ajax script that
+        // AjaxControlToolkit uses logs a "Permissions policy violation" when it adds one.
+        // Chrome never runs that listener anyway; ignore the request so the warning goes away.
+        (function () {
+            var add = window.addEventListener;
+            window.addEventListener = function (type) {
+                if (type === "unload") { return; }
+                return add.apply(this, arguments);
+            };
+        })();
+    </script>
     <asp:ContentPlaceHolder ID="head" runat="server">
     </asp:ContentPlaceHolder>
     <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">

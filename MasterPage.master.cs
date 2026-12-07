@@ -16,6 +16,7 @@ using System.Activities.Expressions;
 using System.Data;
 using System.Drawing;
 using System.Text;
+using System.Web.Script.Serialization;
 //using Twilio;
 //using Twilio.Rest.Api.V2010.Account;
 
@@ -156,6 +157,82 @@ public partial class MasterPage : System.Web.UI.MasterPage
         txt_Email.Text = ""; //clears textbox after login
     }
 
+    // ---- Sign in with Google -------------------------------------------------------------
+    // The OAuth client ID from Google Cloud Console, set as the GoogleClientId app setting.
+    // While it is empty the Google button is not shown.
+    protected string GoogleClientId
+    {
+        get { return ConfigurationManager.AppSettings["GoogleClientId"] ?? ""; }
+    }
+
+    protected bool GoogleSignInEnabled
+    {
+        get { return GoogleClientId.Length > 0; }
+    }
+
+    protected void btnGoogleSignIn_Click(object sender, EventArgs e)
+    {
+        string idToken = hfGoogleCredential.Value;
+        hfGoogleCredential.Value = "";
+        if (!GoogleSignInEnabled || string.IsNullOrEmpty(idToken))
+        {
+            return;
+        }
+
+        // Ask Google to check the token's signature and expiry, then check it was issued for this site.
+        Dictionary<string, object> claims;
+        try
+        {
+            ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
+            using (WebClient wc = new WebClient())
+            {
+                string json = wc.DownloadString("https://oauth2.googleapis.com/tokeninfo?id_token=" + Uri.EscapeDataString(idToken));
+                claims = new JavaScriptSerializer().Deserialize<Dictionary<string, object>>(json);
+            }
+        }
+        catch (WebException)
+        {
+            Response.Write("<script>alert('Google sign-in failed, please try again.');</script>");
+            return;
+        }
+
+        string Claim(string name) { object v; return claims.TryGetValue(name, out v) && v != null ? v.ToString() : ""; }
+        string issuer = Claim("iss");
+        bool validIssuer = issuer == "accounts.google.com" || issuer == "https://accounts.google.com";
+        if (Claim("aud") != GoogleClientId || !validIssuer || Claim("email_verified").ToLowerInvariant() != "true" || Claim("email") == "")
+        {
+            Response.Write("<script>alert('Google sign-in failed, please try again.');</script>");
+            return;
+        }
+        string email = Claim("email");
+
+        // First Google sign-in for this email: create the customer account. It gets a random
+        // password nobody knows; the customer can set one later with "Forgot your password?".
+        using (SqlConnection conn = new SqlConnection(ConfigurationManager.ConnectionStrings["AliciaCS"].ConnectionString))
+        {
+            conn.Open();
+            SqlCommand check = new SqlCommand("SELECT COUNT(*) FROM REGISTRATION WHERE Email = @email", conn);
+            check.Parameters.AddWithValue("@email", email);
+            if (Convert.ToInt32(check.ExecuteScalar()) == 0)
+            {
+                SqlCommand insert = new SqlCommand("INSERT INTO REGISTRATION (Id, First_Name, Last_Name, Email, Password) " +
+                    "VALUES (@id, @first, @last, @email, @password)", conn);
+                insert.Parameters.AddWithValue("@id", Guid.NewGuid().ToString());
+                insert.Parameters.AddWithValue("@first", Claim("given_name"));
+                insert.Parameters.AddWithValue("@last", Claim("family_name"));
+                insert.Parameters.AddWithValue("@email", email);
+                insert.Parameters.AddWithValue("@password", Hash.ComputeHash(Guid.NewGuid().ToString(), "SHA512", null));
+                insert.ExecuteNonQuery();
+            }
+        }
+
+        // Same session state as a password sign-in (btnSignIn_Click).
+        Session["Email"] = email;
+        Session["CHANGE_MASTERPAGE"] = "~/AfterLogin.Master";
+        Session["CHANGE_MASTERPAGE2"] = null;
+        Response.Redirect(Request.Url.AbsoluteUri);
+    }
+
     protected void btnAdminSignIn_Click(object sender, EventArgs e)
     {
         SqlConnection conn = new SqlConnection(ConfigurationManager.ConnectionStrings["AliciaCS"].ConnectionString);
@@ -186,8 +263,10 @@ public partial class MasterPage : System.Web.UI.MasterPage
             string UserId = reader["AdminID"].ToString();
             reader.Close();
 
-            if (password == txt_AdminPassword.Text)
+            // Staff passwords are stored as salted SHA512 hashes, the same as customer passwords.
+            if (Hash.VerifyHash(txt_AdminPassword.Text, "SHA512", password))
             {
+                Session["IsAdmin"] = true;   // checked in Global.asax before any staff page opens
                 Response.Redirect("Admin-index.aspx");
             }
             else
@@ -243,10 +322,19 @@ public partial class MasterPage : System.Web.UI.MasterPage
                 sbody.Append("Hi, There was a request to change your password! " +
                 "If did not make this request, just ignore this email. " +
                 "Someone else might have typed your email address by mistake. " +
-                "Otherwise, please <a href=http://localhost:10068/ResetPwd.aspx/");
+                "Otherwise, please <a href=" + Request.Url.GetLeftPart(UriPartial.Authority) + ResolveUrl("~/ResetPwd.aspx/"));
                 sbody.Append(code + ">click here to change your password</a>. Thanks, Shopbagz Team :)");
-                MailMessage mail = new MailMessage("secprj2022@gmail.com", tbEmail.Text, "Reset Your Password", sbody.ToString());
-                NetworkCredential mailAuthentication = new NetworkCredential("secprj2022@gmail.com", "fjzwgqyaubidzmgo");
+                // The Gmail login comes from settings (SmtpUser / SmtpPassword), never from the code.
+                // On Azure they are set as App Service application settings.
+                string smtpUser = ConfigurationManager.AppSettings["SmtpUser"];
+                string smtpPassword = ConfigurationManager.AppSettings["SmtpPassword"];
+                if (string.IsNullOrEmpty(smtpUser) || string.IsNullOrEmpty(smtpPassword))
+                {
+                    lbl_msg.Text = "Password reset by email isn't available right now.";
+                    return;
+                }
+                MailMessage mail = new MailMessage(smtpUser, tbEmail.Text, "Reset Your Password", sbody.ToString());
+                NetworkCredential mailAuthentication = new NetworkCredential(smtpUser, smtpPassword);
                 SmtpClient mailclient = new SmtpClient("smtp.gmail.com", 587);
                 mailclient.EnableSsl = true;
                 mailclient.Credentials = mailAuthentication;

@@ -21,11 +21,11 @@ public partial class OrderStatus : System.Web.UI.Page
 
         if (result > 0)
         {
-            Response.Write("<script type='text/javascript' language='javascript'> alert('Order Removed successfully !');document.location.href='http://localhost:10068/Admin-Orders.aspx';</script>");
+            Response.Write("<script type='text/javascript' language='javascript'> alert('Order Removed successfully !');document.location.href='Admin-Orders.aspx';</script>");
         }
         else
         {
-            Response.Write("<script type='text/javascript' language='javascript'> alert('Order Removal NOT successful !');document.location.href='http://localhost:10068/Admin-Orders.aspx';</script>");
+            Response.Write("<script type='text/javascript' language='javascript'> alert('Order Removal NOT successful !');document.location.href='Admin-Orders.aspx';</script>");
         }
     }
-}
+}

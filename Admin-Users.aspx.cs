@@ -96,7 +96,12 @@ public partial class Admin_Users : System.Web.UI.Page
         con = new SqlConnection(cs);
         con.Open();
         //updating the record  
-        SqlCommand cmd = new SqlCommand("UPDATE [REGISTRATION] SET [First_Name]='" + fname.Text + "',[Last_Name]='" + lname.Text + "',[Email]='" + email.Text + "' WHERE ID='" + id.Text + "'", con);
+        // Parameters keep the typed text as data, so it can never be run as SQL.
+        SqlCommand cmd = new SqlCommand("UPDATE [REGISTRATION] SET [First_Name]=@first, [Last_Name]=@last, [Email]=@email WHERE ID=@id", con);
+        cmd.Parameters.AddWithValue("@first", fname.Text);
+        cmd.Parameters.AddWithValue("@last", lname.Text);
+        cmd.Parameters.AddWithValue("@email", email.Text);
+        cmd.Parameters.AddWithValue("@id", id.Text);
         cmd.ExecuteNonQuery();
         con.Close();
         //Setting the EditIndex property to -1 to cancel the Edit mode in Gridview  

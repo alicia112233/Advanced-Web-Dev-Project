@@ -6,6 +6,18 @@
 <html>
 <head runat="server">
     <title></title>
+    <script>
+        // Chrome no longer allows "unload" listeners, so the old Microsoft Ajax script that
+        // AjaxControlToolkit uses logs a "Permissions policy violation" when it adds one.
+        // Chrome never runs that listener anyway; ignore the request so the warning goes away.
+        (function () {
+            var add = window.addEventListener;
+            window.addEventListener = function (type) {
+                if (type === "unload") { return; }
+                return add.apply(this, arguments);
+            };
+        })();
+    </script>
     <asp:ContentPlaceHolder ID="head" runat="server">
     </asp:ContentPlaceHolder>
     <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
@@ -30,6 +42,19 @@
 </head>
 <body>
     <form id="form1" runat="server">
+        <%-- Google sign-in: the token Google returns is posted back through these two hidden controls --%>
+        <asp:HiddenField ID="hfGoogleCredential" runat="server" />
+        <asp:Button ID="btnGoogleSignIn" runat="server" OnClick="btnGoogleSignIn_Click" Style="display: none;" UseSubmitBehavior="false" />
+        <% if (GoogleSignInEnabled) { %>
+        <script src="https://accounts.google.com/gsi/client" async></script>
+        <script>
+            // Called by Google with the signed-in user's ID token; hand it to the server to verify.
+            function onGoogleCredential(response) {
+                document.getElementById('<%= hfGoogleCredential.ClientID %>').value = response.credential;
+                document.getElementById('<%= btnGoogleSignIn.ClientID %>').click();
+            }
+        </script>
+        <% } %>
         <div>
             <div class="maincontainer">
                 <div class="topnav">
@@ -73,12 +98,19 @@
                         </div>
 
                         <div class="modalcontainer2">
+                            <%-- Hidden: Facebook sign-in was never implemented (the link went nowhere).
                             <a class="signinFB" style="cursor: pointer;">
                                 <img src="images/fbbutton.png" height="20px" width="20px;" style="padding-top: 5px;" />
                                 Sign in with Facebook</a>
-                            <a class="signinGoogle" style="cursor: pointer;">
-                                <img src="images/googlebtn.png" height="20px" width="20px;" style="padding-top: 10px;" />
-                                Sign in with Google</a>
+                            --%>
+                            <% if (GoogleSignInEnabled) { %>
+                            <%-- Google's own button (Google Identity Services). It returns a signed ID token
+                                 to onGoogleCredential, which posts it to btnGoogleSignIn_Click to be verified. --%>
+                            <div id="g_id_onload" data-client_id="<%: GoogleClientId %>" data-callback="onGoogleCredential"
+                                data-auto_prompt="false" data-ux_mode="popup"></div>
+                            <div class="g_id_signin" data-type="standard" data-shape="rectangular" data-theme="outline"
+                                data-text="signin_with" data-size="large" data-logo_alignment="left" style="margin-top: 10px;"></div>
+                            <% } %>
                             <p style="text-align: center; font-size: 10px; padding-top: 50px;">By signing in you agree to our Terms of Use and Privacy Policy</p>
                         </div>
 

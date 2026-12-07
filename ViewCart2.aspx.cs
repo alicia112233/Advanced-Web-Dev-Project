@@ -102,7 +102,7 @@ public partial class ViewCart2 : System.Web.UI.Page
         }
         else
         {
-            Response.Redirect("Payment2.aspx");
+            Response.Redirect("Payment.aspx");   // Payment2.aspx never existed in the project
         }
     }
 }
